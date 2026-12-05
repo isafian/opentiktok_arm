@@ -1,0 +1,53 @@
+name: OpenTikTok Android 9 Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 36
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Patch for Android 9
+        run: |
+          sed -i 's/minSdk = 30/minSdk = 28/' app/build.gradle.kts
+          grep minSdk app/build.gradle.kts
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenTikTok-Android9
+          path: app/build/outputs/apk/release/*.apk
+
+      - name: Android Lint
+        run: ./gradlew lintRelease --no-daemon
+
+      - name: Upload Lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-Lint
+          path: app/build/reports/
