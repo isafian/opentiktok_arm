@@ -21,10 +21,13 @@ jobs:
           java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android SDK 36
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Patch for Android 9
         run: |
@@ -43,7 +46,8 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
 
       - name: Android Lint
-        run: ./gradlew lintRelease --no-daemon
+        run: |
+          ./gradlew lintRelease --no-daemon
 
       - name: Upload Lint report
         if: always()
