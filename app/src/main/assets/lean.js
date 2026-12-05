@@ -471,7 +471,7 @@
       const v = document.createElement('video');
       ours.add(v);
       v.playsInline = true;
-      v.preload = 'auto';
+      v.preload = 'none';
       v.muted = true;
       v.addEventListener('playing', () => { if (v === current) { failsInRow = 0; ready(); } });
       v.addEventListener('ended', () => ended(v));
@@ -602,6 +602,7 @@
    * then): it waits on the video instead and tries again every few seconds, and as soon as it's back online.
    */
   const failover = v => {
+    if (v !== current || !v.dataset.id) return;
     const it = items.find(x => x.id === v.dataset.id);
     const n = Number(v.dataset.src || 0) + 1;
     if (it && n < it.srcs.length) {
@@ -638,28 +639,28 @@
    * Starts the next video's decoder: it plays a moment, muted, behind the screen, then holds. Making a
    * decoder takes about 2 s on this TV's chip; with one ready, the switch is about 0.1 s.
    */
-  const warm = v => {
-    if (!v.dataset.id || v.dataset.warm === v.dataset.id) return;
-    v.dataset.warm = v.dataset.id;
-    v.muted = true;
-    // Held at its first frame. While the page is busy "a moment" can run long; only then is it rewound,
-    // as a seek costs the switch about 0.4 s.
-    const hold = () => { if (v !== current) { v.pause(); if (v.currentTime > 0.3) v.currentTime = 0; } };
-    v.play().then(() => (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(hold) : hold()), () => {});
-  };
+  const warm = v => { /* Sony Lite: disabled */ };
 
   const show = i => {
     const it = items[i];
     if (i < 0 || !it) return false;
+    clearTimeout(retryTimer);
     const before = current;
-    index = i;
-    current = load(i);
-    if (before && before !== current) {
+    if (before && (before !== slotOf(i) || before.dataset.id !== it.id)) {
       before.pause();
       before.muted = true;
       before.classList.remove('now');
+      before.removeAttribute('src');
+      before.removeAttribute('poster');
+      delete before.dataset.id;
+      delete before.dataset.src;
+      delete before.dataset.failed;
+      delete before.dataset.warm;
+      before.load();
       if (items === feed) watched++;
     }
+    index = i;
+    current = load(i);
     current.classList.add('now');
     const sound = viewerSound();
     current.muted = sound.muted;
@@ -684,9 +685,7 @@
     if (playing) untilMoving(current); else buffering(false);
     render(it);
     wake();
-    const next = load(i + 1);
-    if (state === 'on') warm(next);
-    load(i - 1);
+    // Sony Lite: load only the current video.
     if (items.length - i < 5) moreOf();
     saveNext();
     return true;
@@ -933,7 +932,7 @@
   const onItems = () => {
     if (pendingStep && items[index + 1]) { pendingStep = 0; show(index + 1); }
     else if (started && items[index + 1] && slotOf(index + 1).dataset.id !== items[index + 1].id) {
-      load(index + 1);
+      // Sony Lite: no background video loading.
       if (state === 'on' && view !== 'profile') warm(slotOf(index + 1));
     }
     tick();
